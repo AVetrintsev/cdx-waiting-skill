@@ -1,0 +1,9 @@
+/.agents/
+/.codex/
+/.scratch/
+/.serena/
+/AGENTS.override.md
+/.env*
+__pycache__/
+*.py[cod]
+*.log

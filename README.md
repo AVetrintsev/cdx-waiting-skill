@@ -1,0 +1,45 @@
+# wait-for-command
+
+A Windows skill for local Codex chats. Hand off a long console job, end the turn, and let the completion message start a new turn in the same chat. The job can run a single command, a sequence, or repeated status checks until an application is ready, fails, or reaches a deadline.
+
+## Install with npx
+
+Run in PowerShell. You need Windows, a local Codex installation with `codex queue --help`, PowerShell 7 (`pwsh`), Python 3 (`python`), and Node.js with `npx`.
+
+```powershell
+npx skills add AVetrintsev/cdx-waiting-skill --skill wait-for-command --agent codex --global --copy --yes
+```
+
+Open a new Codex chat. Use `$wait-for-command` to invoke the skill directly. Codex can also select it when the task matches its description.
+
+### Apply the skill to long commands across projects
+
+To make this the default workflow, add the following line to your global `AGENTS.md` at `$HOME/.codex/AGENTS.md`, or under `$env:CODEX_HOME` if you use a custom Codex home. If you use a nonempty global `AGENTS.override.md`, add it there.
+
+```text
+In every local Codex chat on Windows, use $wait-for-command for noninteractive console work that may take over five seconds in total, including process and application status checks. Finish the turn on its armed receipt and resume from its completion message.
+```
+
+The rule applies on the Windows host where the skill is installed.
+
+### Install without Node.js
+
+This alternative installs the skill into your Codex home and adds the global rule in one step. Choose one installation method to keep a single copy in the skill catalog.
+
+```powershell
+git clone https://github.com/AVetrintsev/cdx-waiting-skill.git
+Set-Location cdx-waiting-skill
+pwsh -NoProfile -File ./install.ps1
+```
+
+## Use it
+
+Ask Codex to run a sequence or wait for a condition. For example:
+
+> Use $wait-for-command to check whether MyApp is running every three seconds for up to two minutes. End the turn as soon as the job is armed and report the result when it comes back.
+
+The worker runs under the normal permissions for console commands. The separate Windows notifier uses the local Codex CLI to queue one completion message for the originating chat and request resumption. Your Codex client may ask for approval to launch the notifier so it can access the user-level queue.
+
+The callback includes the exit status and paths to the trace. The job directory under `.scratch/codex-wait/` contains `trace.zip`, `console.log`, and `result.json`. The archive includes the full combined stdout/stderr and a manifest with arguments, timings, exit codes, and step boundaries. Treat these local files as sensitive if the command's arguments or output contain secrets.
+
+See [the skill](wait-for-command/SKILL.md) for dispatch and recovery, and [the status-check guide](wait-for-command/references/wait-conditions.md) for process checks, exit codes, and deadlines.
