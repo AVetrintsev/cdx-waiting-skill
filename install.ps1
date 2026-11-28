@@ -23,8 +23,9 @@ $instructions = Join-Path $configRoot 'AGENTS.md'
 $oldRules = @(
     'In Codex Desktop on Windows, use $wait-for-command for noninteractive console work that may take over five seconds, including the total duration of a sequence.'
     'In every local Codex chat on Windows, use $wait-for-command for noninteractive console work that may take over five seconds in total. Finish the turn on its armed receipt and resume from its completion message.'
+    'In every local Codex chat on Windows, use $wait-for-command for noninteractive console work that may take over five seconds in total, including process and application status checks. Finish the turn on its armed receipt and resume from its completion message.'
 )
-$rule = 'In every local Codex chat on Windows, use $wait-for-command for noninteractive console work that may take over five seconds in total, including process and application status checks. Finish the turn on its armed receipt and resume from its completion message.'
+$rule = 'In every local Codex chat on Windows, use $wait-for-command for every test run and for noninteractive console work that may take over five seconds in total.'
 $existing = if (Test-Path -LiteralPath $instructions) { [IO.File]::ReadAllText($instructions) }
 foreach ($oldRule in $oldRules) {
     if ($oldRule -in ($existing -split '\r?\n')) {

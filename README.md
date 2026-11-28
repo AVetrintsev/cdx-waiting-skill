@@ -12,12 +12,12 @@ npx skills add AVetrintsev/cdx-waiting-skill --skill wait-for-command --agent co
 
 Open a new Codex chat. Use `$wait-for-command` to invoke the skill directly. Codex can also select it when the task matches its description.
 
-### Apply the skill to long commands across projects
+### Apply the skill to tests and long commands across projects
 
 To make this the default workflow, add the following line to your global `AGENTS.md` at `$HOME/.codex/AGENTS.md`, or under `$env:CODEX_HOME` if you use a custom Codex home. If you use a nonempty global `AGENTS.override.md`, add it there.
 
 ```text
-In every local Codex chat on Windows, use $wait-for-command for noninteractive console work that may take over five seconds in total, including process and application status checks. Finish the turn on its armed receipt and resume from its completion message.
+In every local Codex chat on Windows, use $wait-for-command for every test run and for noninteractive console work that may take over five seconds in total.
 ```
 
 The rule applies on the Windows host where the skill is installed.
@@ -33,6 +33,8 @@ pwsh -NoProfile -File ./install.ps1
 ```
 
 ## Use it
+
+Codex waits for quick tests inline and uses the completion callback for long local tests. It reads the result, fixes failures within the task's scope, and reruns the affected checks before reporting back. See [test runs](wait-for-command/SKILL.md#test-runs).
 
 Ask Codex to run a sequence or wait for a condition. For example:
 

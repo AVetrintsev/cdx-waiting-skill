@@ -1,9 +1,17 @@
 ---
 name: wait-for-command
-description: Dispatch long or uncertain Windows console work, including sequences over five seconds and waiting for a process, app state or deadline. Finish the turn after handoff. A Windows notifier queues the full trace for the originating Codex chat and requests its resumption.
+description: Follow every test run through its result, fix failures in scope, and verify the fix. Hand off long or uncertain Windows console work and resume the originating Codex chat on completion.
 ---
 
 # Hand off a console job
+
+## Test runs
+
+Own each test run from launch through its terminal result. Wait inline for a quick test. For a local run that may exceed five seconds, use the handoff below and get an `armed` receipt before ending the turn. For CI or another managed runner, use its completion notification or stay on the task until its terminal status is available. Retain the run ID and report or trace location.
+
+On completion, read the exit status and test report or failure output. Continue the original task in the same chat without a new user request. Diagnose failures, fix causes within the task's scope, and rerun the affected checks with the same completion handling. Finish when the required checks pass or a specific blocker prevents further progress. Report the verified outcome and link the evidence.
+
+## Plan the job
 
 Group steps that can run without an agent decision. Each executable/argument array starts in the job's working directory. For a pipeline, shared shell state or a loop with a terminal condition, use one script. The first nonzero exit stops the sequence.
 
