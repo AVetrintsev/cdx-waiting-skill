@@ -36,8 +36,8 @@ async function runWithCallback(runtime, job) {
         cmd: "pwsh -NoProfile -File '" + relay + "' -JobId " + id,
         workdir: job.workdir, yield_time_ms: 30000, max_output_tokens: 1200,
         sandbox_permissions: "require_escalated",
-        justification: "Разрешить одноразовому уведомителю дождаться задания " + id +
-            " и вернуть трейс в этот же чат через пользовательскую очередь Codex?",
+        justification: "Разрешить уведомителю задания " + id +
+            " отправлять в этот чат статус долгого ожидания и итоговый трейс через очередь Codex?",
         prefix_rule: ["pwsh", "-NoProfile", "-File", runtime.relay, "-JobId"],
     }).catch(error => ({ exit_code: 1, output: String(error) }));
 

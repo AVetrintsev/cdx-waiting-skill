@@ -37,7 +37,7 @@ await Function("return (" + runtime.bridge + ")")()(runtime, {
 });
 ```
 
-The worker runs with ordinary workspace permissions. Dispatch a step that requires additional access separately, with its task-specific approval question in the `justification` property. The separate approval for the installed notifier allows it to post the completion to the same chat through the local Codex CLI.
+The worker runs with ordinary workspace permissions. Dispatch a step that requires additional access separately, with its task-specific approval question in the `justification` property. The separate approval for the installed notifier allows it to send progress and completion messages to the same chat through the local Codex CLI.
 
 When only shell tools are available, follow [the two shell calls](references/shell.md).
 
@@ -46,6 +46,8 @@ When only shell tools are available, follow [the two shell calls](references/she
 An `armed` receipt binds the job to the originating thread and identifies its trace directory and delivery journal. If the shell host yields an intermediate cell ID, collect the registration result until you see this receipt. Once armed, give the job ID and **finish the turn immediately**. Windows owns the remaining wait. On registration failure, report the reason and use the existing worker handle or receipt to recover the original job.
 
 ## Resume
+
+A progress message beginning with “Задание ещё выполняется” identifies an existing job. If it is still running, acknowledge the update briefly and leave the registered worker and notifier in place. If the message arrived late, use the current manifest and any completion already handled in this chat.
 
 Match the completion message to the job ID and the pending user request in this chat. Read `result.json` and the relevant console output. Continue the original task and link the full `trace.zip` to the user. The archive contains a byte-exact combined stdout/stderr stream and the manifest with arguments, step boundaries, timestamps, exit codes and skipped steps.
 

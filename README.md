@@ -40,7 +40,7 @@ Ask Codex to run a sequence or wait for a condition. For example:
 
 > Use $wait-for-command to check whether MyApp is running every three seconds for up to two minutes. End the turn as soon as the job is armed and report the result when it comes back.
 
-The worker runs under the normal permissions for console commands. The separate Windows notifier uses the local Codex CLI to queue one completion message for the originating chat and request resumption. Your Codex client may ask for approval to launch the notifier so it can access the user-level queue.
+The worker runs under the normal permissions for console commands. While it is still running, the Windows notifier sends “Задание ещё выполняется” to the originating chat every 2 hours 15 minutes. It sends one completion message when the worker exits. Each message requests chat resumption through the local Codex CLI. The client may ask for approval to launch the notifier. Progress attempts are recorded in `progress.jsonl` beside the notifier's `delivery.json`. A resume warning can accompany a successfully queued message.
 
 The callback includes the exit status and paths to the trace. The job directory under `.scratch/codex-wait/` contains `trace.zip`, `console.log`, and `result.json`. The archive includes the full combined stdout/stderr and a manifest with arguments, timings, exit codes, and step boundaries. Treat these local files as sensitive if the command's arguments or output contain secrets.
 
