@@ -33,14 +33,38 @@ def read_plan():
     return steps
 
 
+def job_directory(job_id):
+    if not re.fullmatch(r"[a-z0-9]+-[a-z0-9]+", job_id):
+        raise ValueError("Invalid job ID")
+    return Path.cwd() / ".scratch" / "codex-wait" / job_id
+
+
+def receive(job_id):
+    directory = job_directory(job_id)
+    if not (directory / "trace.zip").is_file():
+        raise ValueError("Result is incomplete")
+    manifest = (directory / "result.json").read_text(encoding="utf-8")
+    result = json.loads(manifest)
+    if result["job"] != job_id or result["thread"] != os.environ["CODEX_THREAD_ID"]:
+        raise ValueError("Receipt identity mismatch")
+    if result["state"] not in ("succeeded", "failed"):
+        raise ValueError("Result is incomplete")
+    print(manifest, flush=True)
+    # Only the receiving turn calls this, never the worker or the notifying cell.
+    (directory / "received").touch()
+
+
 def main():
+    if len(sys.argv) >= 3 and sys.argv[1] == "--receive":
+        for job_id in sys.argv[2:]:
+            receive(job_id)
+        return 0
+
     steps = read_plan()
     job_id = sys.argv[1] if len(sys.argv) == 2 else str(uuid4().hex) + "-job"
     if len(sys.argv) > 2:
         raise ValueError("Supply at most one job ID")
-    if not re.fullmatch(r"[a-z0-9]+-[a-z0-9]+", job_id):
-        raise ValueError("Invalid job ID")
-    directory = Path.cwd() / ".scratch" / "codex-wait" / job_id
+    directory = job_directory(job_id)
     directory.mkdir(mode=0o700, parents=True)
     (directory / ".gitignore").write_text("*\n", encoding="ascii")
     thread = os.environ["CODEX_THREAD_ID"]

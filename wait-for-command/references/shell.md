@@ -1,6 +1,6 @@
 # Shell-only clients on Windows
 
-Use the installed skill's absolute script paths and the same absolute working directory in both calls. Codex supplies `CODEX_THREAD_ID`.
+Shell-only clients lack the bridge's in-turn `notify()`. Use the queue handoff below. Use the installed skill's absolute script paths and the same absolute working directory in both calls. Codex supplies `CODEX_THREAD_ID`.
 
 1. Run the plan in the ordinary shell tool with its shortest supported initial yield. Use this standard-input format. The first output line gives the generated job ID, thread, PID and directory.
 
@@ -20,4 +20,4 @@ Use the installed skill's absolute script paths and the same absolute working di
    pwsh -NoProfile -File 'C:/path/to/wait-for-command/scripts/relay.ps1' -JobId 'ID-FROM-RECEIPT'
    ```
 
-Return to **End the turn** in `SKILL.md` when the notifier reports `armed`.
+Follow **Queue** under [After launch](../SKILL.md#after-launch) when the notifier reports `armed`.

@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidatePattern('^[a-z0-9]{1,32}-[a-z0-9]{1,32}$')][string]$JobId,
+    [switch]$Notify,
     [switch]$Watch
 )
 
@@ -25,11 +26,21 @@ function Write-Delivery([string]$State, [string]$Detail = '') {
     $record = [ordered]@{
         job = $JobId; thread = $thread; state = $State; time = [DateTimeOffset]::UtcNow.ToString('o')
         directory = $jobDir; delivery = $deliveryPath; notifierPid = $PID; detail = $Detail
+        mode = $(if ($Notify) { 'notify' } else { 'queue' })
     }
     if ($lastProgressError) { $record.progressError = $lastProgressError }
     $json = $record | ConvertTo-Json -Compress
     [IO.File]::WriteAllText("$deliveryPath.tmp", $json)
-    [IO.File]::Move("$deliveryPath.tmp", $deliveryPath, $true)
+    # Windows readers can briefly block replacement. Retry the rename only, never the send.
+    for ($attempt = 0; ; $attempt++) {
+        try {
+            [IO.File]::Move("$deliveryPath.tmp", $deliveryPath, $true)
+            break
+        } catch [UnauthorizedAccessException], [IO.IOException] {
+            if ($attempt -ge 20) { throw }
+            Start-Sleep -Milliseconds 50
+        }
+    }
     return $json
 }
 
@@ -81,9 +92,26 @@ if (!$Watch) {
     $launch.WorkingDirectory = (Get-Location).ProviderPath
     $launch.RedirectStandardOutput = $true
     $launch.RedirectStandardError = $true
+    # Keep the watcher's lifetime independent of callers that read both pipes through EOF.
+    if ($launch.PSObject.Properties['InheritedHandles']) {
+        $launch.InheritedHandles = [System.Runtime.InteropServices.SafeHandle[]]@()
+    } elseif ($IsWindows) {
+        # Older .NET versions inherit all inheritable handles, even with redirected streams.
+        Add-Type -Namespace CodexWait -Name Pipes -MemberDefinition @'
+            [DllImport("kernel32.dll")]
+            public static extern IntPtr GetStdHandle(int stream);
+            [DllImport("kernel32.dll")]
+            public static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
+'@
+        foreach ($stream in -11, -12) { # STD_OUTPUT_HANDLE, STD_ERROR_HANDLE
+            $handle = [CodexWait.Pipes]::GetStdHandle($stream)
+            [void][CodexWait.Pipes]::SetHandleInformation($handle, 1, 0) # clear HANDLE_FLAG_INHERIT
+        }
+    }
     foreach ($argument in '-NoProfile','-NonInteractive','-File',$PSCommandPath,'-JobId',$JobId,'-Watch') {
         $launch.ArgumentList.Add($argument)
     }
+    if ($Notify) { $launch.ArgumentList.Add('-Notify') }
     $child = [Diagnostics.Process]::Start($launch)
     try {
         $line = $child.StandardOutput.ReadLineAsync().GetAwaiter().GetResult()
@@ -133,6 +161,7 @@ try {
         try {
             $intervalMs = [int][TimeSpan]::FromMinutes(135).TotalMilliseconds
             while (!$worker.WaitForExit($intervalMs)) {
+                if ($Notify) { continue }
                 try {
                     if ((Read-Receipt).state -eq 'running' -and !$worker.HasExited) { Send-RunningNotice }
                 } catch {
@@ -143,7 +172,22 @@ try {
         } finally { $worker.Dispose() }
     }
 
+    if ($Notify) {
+        # Only a read by the receiving turn confirms delivery. The originating cell may be gone.
+        $ack = Join-Path $jobDir 'received'
+        $null = Write-Delivery 'awaiting_receipt'
+        $grace = [Diagnostics.Stopwatch]::StartNew()
+        while (![IO.File]::Exists($ack) -and $grace.Elapsed.TotalSeconds -lt 120) {
+            Start-Sleep -Milliseconds 500
+        }
+        if ([IO.File]::Exists($ack)) {
+            $null = Write-Delivery 'received'
+            return
+        }
+    }
+
     $result = Read-Receipt
+    if ($result.thread -ne $thread -or $result.job -ne $JobId) { throw 'Receipt identity mismatch' }
     $zip = Join-Path $jobDir 'trace.zip'
     $state = if ($result.state -in 'succeeded','failed' -and [IO.File]::Exists($zip)) {
         "Код выхода $([int64]$result.exit_code). Полный трейс: $zip"
