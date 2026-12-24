@@ -38,10 +38,10 @@ Codex waits for quick tests inline. For longer jobs it [chooses delivery at laun
 
 | Delivery | When Codex uses it | What happens |
 | --- | --- | --- |
-| `notify` | A result could change the current work, especially during parallel checks | A tool notification reaches the active turn. Reading the result with `--receive` keeps it out of the chat queue. |
-| `queue` | The current turn can finish before the result is handled | A Windows relay queues the result and requests resumption. This is the default for older calls without a delivery option. |
+| `queue` (default) | The next step depends on the result | Codex reports the job ID and ends the turn as soon as the relay is armed. The relay queues the result and requests resumption. |
+| `notify` | Codex has useful work it can do independently | Codex handles results that arrive during that work. Reading the result with `--receive` keeps it out of the chat queue. |
 
-If Codex finishes its other work first, it waits for the result in the current turn. An armed Windows relay covers an early end to that turn. In `notify` mode it skips progress messages and waits up to two minutes after the worker exits for confirmation from the originating chat. If confirmation is missing, it makes one queue attempt. A late read can overlap that attempt, so Codex checks the job ID before processing callbacks.
+If the independent work finishes first, Codex reports the pending job IDs and ends the turn immediately. The existing `notify` relay skips progress messages and makes one queue attempt if the chat has yet to confirm receipt two minutes after the worker exits. Codex checks the job ID to avoid processing a late result twice.
 
 Codex reads the result, fixes test failures within the task's scope, and reruns the affected checks before reporting back. See [test runs](wait-for-command/SKILL.md#test-runs).
 

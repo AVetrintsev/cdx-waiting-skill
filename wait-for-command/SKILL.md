@@ -1,13 +1,13 @@
 ---
 name: wait-for-command
-description: Follow tests and long Windows console jobs through completion. Choose a result in the current turn or a queued callback to the same Codex chat. Fix test failures in scope and verify the fix.
+description: Run tests and long Windows console jobs. Hand off idle waits to the same Codex chat and receive results during independent work.
 ---
 
 # Run a console job
 
 ## Test runs
 
-Own each test run from launch through its terminal result. Wait inline for a quick test. For a local run that may exceed five seconds, choose delivery below. For CI or another managed runner, use its completion notification or stay on the task until its terminal status is available. Retain the run ID and report or trace location.
+Follow every test run through its terminal result. Wait inline for a quick test. For a local run that may exceed five seconds, choose delivery below. For CI or another managed runner, use its completion notification or [hand off a status check](references/wait-conditions.md). Retain the run ID and report or trace location across turns.
 
 On completion, read the exit status and test report or failure output. Continue the original task in the same chat without a new user request. Diagnose failures, fix causes within the task's scope, and rerun the affected checks with the same completion handling. Finish when the required checks pass or a specific blocker prevents further progress. Report the verified outcome and link the evidence.
 
@@ -19,10 +19,10 @@ For process exit, application presence or a status CLI that needs repeated calls
 
 ## Choose delivery for each job
 
-Decide at launch without asking the user. Respect any explicit preference.
+Before launching, identify the next useful step you can take without this result. Checking the job's progress, watching logs for completion and waiting for other jobs all count as waiting.
 
-- Use `delivery: "notify"` when the result could change your next step while you work. Prefer it for overlapping checks and bursts of results. Read each notification promptly to avoid a queued fallback.
-- Use `delivery: "queue"` when the result should wait until you finish the current turn, when you can hand off a long wait, or when the host lacks `notify()`. The Windows relay can resume this chat later. Group related steps into one job to limit callbacks. Older calls that omit `delivery` use this mode.
+- **Only waiting remains.** Use `delivery: "queue"` (the default). Also use it when the host lacks `notify()`.
+- **Independent work is ready.** Use `delivery: "notify"` only while you can advance the user's task in parallel, such as updating documentation during a test run.
 
 ## Launch
 
@@ -37,7 +37,7 @@ if (bootstrap.exit_code !== 0) throw new Error(bootstrap.output);
 const runtime = JSON.parse(bootstrap.output);
 await Function("return (" + runtime.bridge + ")")()(runtime, {
     workdir: "C:/path/to/project",
-    delivery: "notify", // choose "queue" for a later turn
+    delivery: "queue",
     steps: [
         ["pwsh", "-NoProfile", "-File", "./build.ps1"],
         ["pwsh", "-NoProfile", "-File", "./verify.ps1"],
@@ -51,18 +51,21 @@ When only shell tools are available, follow [the two shell calls](references/she
 
 ## After launch
 
-**Notify.** Save the `watching` job ID and cell ID. Continue independent work. If you finish first, keep the turn open and use `functions.wait` until the cell finishes. The result arrives via `notify()` even when the wait returns no text.
+If the host yields a cell ID during registration, collect the startup receipt.
 
-On `completed`, immediately run the notification's `receive` command in the job's working directory. It reads `result.json` and confirms receipt. You can combine IDs for the same directory in one call to `python -I -X utf8 '<installed run.py>' --receive ID1 ID2`. Reading the file directly leaves the fallback pending.
+**Queue.** On `armed`, report the job ID and **end the turn immediately**. The Windows relay requests resumption of this chat on completion.
 
-If `fallback.state` is `armed`, Windows queues one completion when the result remains unconfirmed two minutes after worker exit, even if the turn ended. If registration is unconfirmed, stay with the original worker through completion. For `watch_failed`, `unconfirmed`, or a lost cell, recover from the session, job directory and delivery journal. Handle a late callback for an already processed job only once.
+**Notify.** Save the `watching` job ID, check `fallback.state` and do the independent work.
 
-**Queue.** Wait for the `armed` receipt, collecting intermediate cell results if needed. It binds the job to this thread and identifies the trace directory and delivery journal. Finish any independent work, give the job ID and end the turn. If all that remains is waiting, hand off immediately. On registration failure, report the reason and use the existing worker handle or receipt to recover the original job.
+- **Independent work ends first.** Report the pending job IDs and **end the turn immediately**. Leave each worker and its existing relay in place. An `armed` fallback makes one queue attempt two minutes after worker exit if receipt is still unconfirmed.
+- **Result arrives first.** On `completed`, immediately run the notification's `receive` command in the job's working directory. It reads `result.json` and confirms receipt. For several jobs in the same directory, use `python -I -X utf8 '<installed run.py>' --receive ID1 ID2`. Reading the file directly leaves the fallback pending.
+
+**Delivery problem.** For failed registration, `watch_failed` or `unconfirmed`, check the existing job directory and delivery journal. If the job is pending and automatic delivery is unconfirmed, report that risk with the job ID and trace path when ending the turn.
 
 ## Handle the result
 
 A queued progress message beginning with “Задание ещё выполняется” identifies an existing job. If it is still running, acknowledge the update briefly and leave the registered worker and notifier in place. If the message arrived late, use the current manifest and any completion already handled in this chat.
 
-Match the completion message to the job ID and the pending user request in this chat. Read `result.json` and the relevant console output. Continue the original task and link the full `trace.zip` to the user. The archive contains a byte-exact combined stdout/stderr stream and the manifest with arguments, step boundaries, timestamps, exit codes and skipped steps.
+Match the completion message to the job ID and pending user request in this chat. Process each job once, including when a late notification overlaps a queued callback. Read `result.json` and the relevant console output. Continue the original task and link the full `trace.zip` to the user. The archive contains a byte-exact combined stdout/stderr stream and the manifest with arguments, step boundaries, timestamps, exit codes and skipped steps.
 
 For uncertain queue delivery, inspect the receipt's `delivery.json`. A queued message and a resume warning are recorded separately. Actual receipt in the destination chat confirms delivery. Use existing job artifacts for recovery. Replaying a command or requeueing an accepted message can duplicate its effects.
